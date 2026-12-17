@@ -1,0 +1,11 @@
+services:
+  pagekin:
+    build: .
+    image: pagekin-web:local
+    ports:
+      - "5182:5182"
+    volumes:
+      - ./data:/data
+    environment:
+      PAGEKIN_LOCALE: zh-CN
+    restart: unless-stopped

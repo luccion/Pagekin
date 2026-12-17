@@ -1,0 +1,12 @@
+node_modules
+dist
+dist-web
+data
+release
+.git
+.runtime
+.worktrees
+.review-temp
+.pnpm-store
+docs
+*.log

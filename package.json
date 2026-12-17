@@ -13,6 +13,9 @@
   "scripts": {
     "postinstall": "node node_modules/electron/install.js",
     "dev": "node scripts/build-windows-safe-file-system.mjs && vite",
+    "dev:web": "node scripts/dev-web.mjs",
+    "build:web": "node scripts/build-web.mjs",
+    "start:web": "node dist-web/server.js",
     "clean:build": "node scripts/clean-build-output.mjs",
     "typecheck": "tsc --noEmit",
     "check:i18n": "node scripts/check-i18n-coverage.mjs",
