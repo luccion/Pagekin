@@ -9,7 +9,7 @@ const buildDate = { __BUILD_DATE__: JSON.stringify(new Date().toISOString().slic
 // Browser-only dev preview: skips vite-plugin-electron and installs the
 // in-memory IPC bridge from src/dev/web-bridge.ts. Not used by desktop releases.
 export default defineConfig({
-  base: './',
+  base: process.env.PAGEKIN_BASE ?? './',
   plugins: [tailwindcss(), react()],
   publicDir: 'public',
   server: {

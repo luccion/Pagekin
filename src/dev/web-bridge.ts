@@ -7,6 +7,10 @@ import type { InterfaceLocale } from '../i18n/types'
 
 const MARK = '__pagekin__'
 
+// Vite 的 base（部署在子路径时是 '/pagekin/'，开发时是 '/'）。
+const API_BASE = (import.meta.env.BASE_URL ?? '/').replace(/\/$/, '')
+const apiUrl = (path: string) => `${API_BASE}${path}`
+
 function encodeValue(value: unknown): unknown {
   if (value === undefined) return { [MARK]: 'undefined' }
   if (value instanceof Uint8Array) {
@@ -59,7 +63,7 @@ function createRemoteBridge(): AiNovelAPI {
   const listeners = new Map<string, Set<Listener>>()
 
   const replyDialog = (id: string, result: Record<string, unknown>) => {
-    void fetch('/api/dialog-reply', {
+    void fetch(apiUrl('/api/dialog-reply'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ clientId, id, result }),
@@ -70,7 +74,7 @@ function createRemoteBridge(): AiNovelAPI {
     void showDialog(payload.request, result => replyDialog(payload.id, result))
   }
 
-  const source = new EventSource(`/api/events?clientId=${encodeURIComponent(clientId)}`)
+  const source = new EventSource(apiUrl(`/api/events?clientId=${encodeURIComponent(clientId)}`))
   source.onmessage = event => {
     try {
       const decoded = decodeValue(JSON.parse(event.data as string)) as { channel: string; args: unknown[] }
@@ -91,7 +95,7 @@ function createRemoteBridge(): AiNovelAPI {
     invoke: async (channel, ...args) => {
       let response: Response
       try {
-        response = await fetch('/api/invoke', {
+        response = await fetch(apiUrl('/api/invoke'), {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ clientId, channel, args: encodeValue(args) }),
@@ -230,7 +234,7 @@ function showDialog(
   let currentPath = ''
   let parent: string | null = null
   const refresh = async (target?: string) => {
-    const response = await fetch(`/api/fs/list${target ? `?path=${encodeURIComponent(target)}` : ''}`)
+    const response = await fetch(apiUrl(`/api/fs/list${target ? `?path=${encodeURIComponent(target)}` : ''}`))
     const data = await response.json() as { path?: string; parent?: string | null; entries?: Array<{ name: string; path: string }>; error?: string }
     if (!response.ok || !data.path) {
       list.textContent = data.error ?? '无法读取目录'

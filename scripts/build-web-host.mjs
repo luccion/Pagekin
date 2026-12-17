@@ -10,6 +10,7 @@ export async function buildWebHost() {
     absWorkingDir: root,
     entryPoints: {
       server: 'web-host/server.ts',
+      gateway: 'web-host/gateway.ts',
       'project-sqlite-worker': 'electron/services/project-sqlite-worker.ts',
       'portable-export-worker': 'electron/services/portable-export-worker.ts',
     },

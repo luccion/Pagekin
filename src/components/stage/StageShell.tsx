@@ -26,6 +26,7 @@ import { useChapterTrash } from './trash/use-chapter-trash'
 import { CHAPTER_PHASE_TEXT, CHAPTER_RUNNING_TEXT, RESOURCE_NAMES, STAGE_NAMES, stageTabName } from './stage-text'
 import { refreshStageWork, useLandingPage, useStageView, useStageWorkRefresh, type StageView } from './use-stage-work'
 import { useStageShortcuts } from './use-stage-shortcuts'
+import { isWebDeployment, webAuthUser, webLogout } from '../../dev/web-auth'
 
 const backToLibrary = () => leaveSettingsThen(() => useLayoutStore.getState().setSidebarView('home'))
 const newBook = () => leaveSettingsThen(() => useLayoutStore.getState().openNewProject())
@@ -97,6 +98,16 @@ export default function StageShell({ theme }: { theme: Theme }) {
     { id: 'danger', tone: 'danger', items: [
       { id: 'clear', label: text('清除生成内容…', 'Clear generated content…', '生成内容を消去…'), onSelect: () => setClearFor(openedWork(useProjectStore.getState().currentProject)) },
     ] },
+    ...(isWebDeployment() ? [{
+      id: 'account' as const,
+      items: [{
+        id: 'logout' as const,
+        label: webAuthUser()?.username
+          ? text(`退出登录（${webAuthUser()!.username}）`, `Sign out (${webAuthUser()!.username})`, `ログアウト（${webAuthUser()!.username}）`)
+          : text('退出登录', 'Sign out', 'ログアウト'),
+        onSelect: () => void webLogout(),
+      }],
+    }] : []),
   ], [text])
 
   const paletteItems = useMemo<PaletteItem[]>(() => {

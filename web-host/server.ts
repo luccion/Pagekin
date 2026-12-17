@@ -356,8 +356,18 @@ const server = http.createServer((req, res) => {
   })()
 })
 
+const socketPath = process.env.PAGEKIN_SOCKET || null
+
 async function main() {
   await bootstrapRuntime()
+  if (socketPath) {
+    try { fs.rmSync(socketPath, { force: true }) } catch { /* ignore */ }
+    server.listen(socketPath, () => {
+      try { fs.chmodSync(socketPath, 0o600) } catch { /* ignore */ }
+      console.info(`[web-host] Pagekin web host listening on unix:${socketPath} (data: ${dataDir}, books: ${libraryRoot})`)
+    })
+    return
+  }
   server.listen(port, host, () => {
     console.info(`[web-host] Pagekin web host listening on http://${host}:${port} (data: ${dataDir}, books: ${libraryRoot})`)
   })
@@ -367,7 +377,10 @@ function shutdown() {
   for (const connection of connections.values()) {
     for (const stream of connection.streams) stream.end()
   }
-  server.close(() => process.exit(0))
+  server.close(() => {
+    if (socketPath) { try { fs.rmSync(socketPath, { force: true }) } catch { /* ignore */ } }
+    process.exit(0)
+  })
   setTimeout(() => process.exit(0), 2000).unref()
 }
 
