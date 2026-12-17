@@ -2,6 +2,7 @@ import { useId } from 'react'
 import { FolderOpen } from 'lucide-react'
 import { useLayoutStore } from '../../../stores/layout-store'
 import { useLocaleStore } from '../../../stores/locale-store'
+import { isWebDeployment } from '../../../shared/web-deployment'
 import { useNewProjectForm } from '../../dialogs/use-new-project-form'
 import { Button } from '../../ui/Button'
 import { InkDialog } from '../InkDialog'
@@ -11,11 +12,12 @@ export default function NewWorkDialog() {
   const open = useLayoutStore(s => s.newProjectOpen)
   const close = useLayoutStore(s => s.closeNewProject)
   const form = useNewProjectForm(open, close)
+  const web = isWebDeployment()
   const nameId = useId()
   const folderId = useId()
   const reasonId = useId()
   const reason = form.creating ? null
-    : !form.path ? text('先选保存位置，作品会建在那个文件夹里。', 'Choose a location first; the book is created in that folder.', '先に保存先を選んでください。そのフォルダー内に作品を作成します。')
+    : !web && !form.path ? text('先选保存位置，作品会建在那个文件夹里。', 'Choose a location first; the book is created in that folder.', '先に保存先を選んでください。そのフォルダー内に作品を作成します。')
       : !form.name.trim() ? text('先起个作品名。', 'Give the book a title first.', '先に作品名を入力してください。') : null
 
   return (
@@ -23,7 +25,9 @@ export default function NewWorkDialog() {
       open={open}
       onOpenChange={next => { if (!next) close() }}
       title={text('新建作品', 'New book', '作品を新規作成')}
-      description={text('起个名字，选好保存位置。类型、篇幅这些在下一步的设定里填。', 'Give it a title and choose where to keep it. Genre, length and the rest come next, in setup.', '作品名と保存先を指定してください。ジャンルや分量は次の「作品設定」で入力します。')}
+      description={web
+        ? text('起个名字。作品会保存到你的默认位置，类型、篇幅这些在下一步的设定里填。', 'Give it a title. The book is kept in your own workspace; genre, length and the rest come next, in setup.', '作品名を入力してください。作品は自分の既定の場所に保存されます。ジャンルや分量は次の「作品設定」で入力します。')
+        : text('起个名字，选好保存位置。类型、篇幅这些在下一步的设定里填。', 'Give it a title and choose where to keep it. Genre, length and the rest come next, in setup.', '作品名と保存先を指定してください。ジャンルや分量は次の「作品設定」で入力します。')}
       footer={(
         <>
           <Button variant="secondary" onClick={close}>{text('取消', 'Cancel', 'キャンセル')}</Button>
@@ -48,22 +52,24 @@ export default function NewWorkDialog() {
           }}
         />
       </div>
-      <div className="pi-field">
-        <label htmlFor={folderId}>{text('保存位置', 'Location', '保存先')}</label>
-        <div className="stage-field-row">
-          <input
-            id={folderId}
-            className="pi-input"
-            value={form.path?.displayName ?? ''}
-            readOnly
-            placeholder={text('选择一个文件夹，作品会建在它里面', 'Choose a folder; the book is created inside it', '作品を作成するフォルダーを選んでください。')}
-          />
-          <Button variant="secondary" onClick={() => void form.selectFolder()}>
-            <FolderOpen size={14} aria-hidden="true" />
-            {text('选择', 'Choose', '選択')}
-          </Button>
+      {!web && (
+        <div className="pi-field">
+          <label htmlFor={folderId}>{text('保存位置', 'Location', '保存先')}</label>
+          <div className="stage-field-row">
+            <input
+              id={folderId}
+              className="pi-input"
+              value={form.path?.displayName ?? ''}
+              readOnly
+              placeholder={text('选择一个文件夹，作品会建在它里面', 'Choose a folder; the book is created inside it', '作品を作成するフォルダーを選んでください。')}
+            />
+            <Button variant="secondary" onClick={() => void form.selectFolder()}>
+              <FolderOpen size={14} aria-hidden="true" />
+              {text('选择', 'Choose', '選択')}
+            </Button>
+          </div>
         </div>
-      </div>
+      )}
       {reason && <p id={reasonId} className="stage-dialog-hint">{reason}</p>}
     </InkDialog>
   )

@@ -1002,6 +1002,51 @@ describe('project controller project identity', () => {
     expect(mocks.projectCoreInit).toHaveBeenCalledWith('English novel', 'en-US')
   })
 
+  it('web 版：新建作品直接用固定的作品目录，不读目录授权；打开作品必须在作品目录里', async () => {
+    const webRoot = path.resolve('C:/webroot')
+    const previousMode = process.env.PAGEKIN_WEB_MODE
+    const previousRoot = process.env.PAGEKIN_LIBRARY_ROOT
+    process.env.PAGEKIN_WEB_MODE = '1'
+    process.env.PAGEKIN_LIBRARY_ROOT = webRoot
+    try {
+      mocks.existingPaths.add(webRoot)
+      mocks.currentProjectPath = ''
+      mocks.activeSession = null
+      mocks.projectAccess.createProject.mockImplementationOnce((parentPath: string, name: string) => ({
+        kind: 'manifest',
+        projectId: 'project-web',
+        rootPath: path.resolve(parentPath, name),
+      }))
+
+      await expect(handler('project:create')(
+        { sender: { id: 17 } },
+        { name: 'Web书', parentGrantId: 'renderer-chosen', genre: '', targetAudience: '' },
+        'request-create-web',
+      )).resolves.toMatchObject({ success: true, projectPath: path.join(webRoot, 'Web书') })
+      expect(mocks.projectAccess.createProject).toHaveBeenCalledWith(webRoot, 'Web书')
+      expect(mocks.resolveDirectoryPath).not.toHaveBeenCalled()
+
+      mocks.showOpenDialog.mockClear()
+      const sender = { id: 17, once: vi.fn() }
+      await expect(handler('dialog:select-folder')({ sender }, 'project-open')).resolves.toBeNull()
+      await expect(handler('dialog:select-folder')({ sender }, 'project-create')).resolves.toEqual({
+        grantId: 'legacy-source-grant', displayName: 'webroot',
+      })
+      expect(mocks.issueDirectory).toHaveBeenCalledWith(expect.objectContaining({ directoryPath: webRoot }))
+      expect(mocks.showOpenDialog).not.toHaveBeenCalled()
+
+      mocks.recentProjects = [{ name: 'A', path: projectA, updatedAt: '2026-10-11T00:00:00.000Z' }]
+      await expect(handler('project:open')({ sender: { id: 17 } }, projectA, 'request-open-web-outside'))
+        .resolves.toMatchObject({ success: false })
+      expect(mocks.projectAccess.probeExistingProject).not.toHaveBeenCalled()
+    } finally {
+      if (previousMode === undefined) delete process.env.PAGEKIN_WEB_MODE
+      else process.env.PAGEKIN_WEB_MODE = previousMode
+      if (previousRoot === undefined) delete process.env.PAGEKIN_LIBRARY_ROOT
+      else process.env.PAGEKIN_LIBRARY_ROOT = previousRoot
+    }
+  })
+
   it('restores a failed first-ever create to neutral without touching an ordinary renderer path or reviving a lease', async () => {
     mocks.currentProjectPath = ''
     mocks.activeSession = null

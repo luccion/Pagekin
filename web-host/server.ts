@@ -112,6 +112,8 @@ process.env.PAGEKIN_USER_DATA ??= path.join(dataDir, 'ai-novel-writer')
 process.env.AI_NOVEL_APP_DATA_HOME ??= path.join(dataDir, 'global')
 process.env.AI_NOVEL_LEGACY_SOURCE_HOME ??= path.join(dataDir, 'legacy')
 process.env.PAGEKIN_LIBRARY_ROOT = libraryRoot
+// 网页版：作品只存放在默认目录，不向用户暴露或记住任何保存路径。
+process.env.PAGEKIN_WEB_MODE ??= '1'
 fs.mkdirSync(libraryRoot, { recursive: true })
 
 const port = Number(process.env.PORT ?? process.env.PAGEKIN_PORT ?? 5182)

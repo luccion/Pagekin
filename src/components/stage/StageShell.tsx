@@ -26,7 +26,8 @@ import { useChapterTrash } from './trash/use-chapter-trash'
 import { CHAPTER_PHASE_TEXT, CHAPTER_RUNNING_TEXT, RESOURCE_NAMES, STAGE_NAMES, stageTabName } from './stage-text'
 import { refreshStageWork, useLandingPage, useStageView, useStageWorkRefresh, type StageView } from './use-stage-work'
 import { useStageShortcuts } from './use-stage-shortcuts'
-import { isWebDeployment, webAuthUser, webLogout } from '../../dev/web-auth'
+import { webAuthUser, webLogout } from '../../dev/web-auth'
+import { isWebDeployment } from '../../shared/web-deployment'
 
 const backToLibrary = () => leaveSettingsThen(() => useLayoutStore.getState().setSidebarView('home'))
 const newBook = () => leaveSettingsThen(() => useLayoutStore.getState().openNewProject())
@@ -83,11 +84,12 @@ export default function StageShell({ theme }: { theme: Theme }) {
   const settingsOpen = useLayoutStore(s => s.settingsOpen)
   const settingsSection = useLayoutStore(s => s.settingsSection)
   const toggleFocus = useCallback(() => useStageStore.setState(state => ({ focus: !state.focus, palette: null })), [])
+  const web = isWebDeployment()
 
   const workMenu = useMemo<MenuGroupSpec[]>(() => [
     { id: 'work', items: [
       { id: 'library', label: text('回到书房', 'Back to library', '本棚に戻る'), onSelect: backToLibrary },
-      { id: 'open', label: text('打开其他作品…', 'Open another book…', '他の作品を開く…'), onSelect: openProjectFolder },
+      ...(web ? [] : [{ id: 'open', label: text('打开其他作品…', 'Open another book…', '他の作品を開く…'), onSelect: openProjectFolder }]),
       { id: 'new', label: text('新建作品…', 'New book…', '作品を新規作成…'), onSelect: newBook },
     ] },
     { id: 'files', items: [
@@ -98,7 +100,7 @@ export default function StageShell({ theme }: { theme: Theme }) {
     { id: 'danger', tone: 'danger', items: [
       { id: 'clear', label: text('清除生成内容…', 'Clear generated content…', '生成内容を消去…'), onSelect: () => setClearFor(openedWork(useProjectStore.getState().currentProject)) },
     ] },
-    ...(isWebDeployment() ? [{
+    ...(web ? [{
       id: 'account' as const,
       items: [{
         id: 'logout' as const,
@@ -108,7 +110,7 @@ export default function StageShell({ theme }: { theme: Theme }) {
         onSelect: () => void webLogout(),
       }],
     }] : []),
-  ], [text])
+  ], [text, web])
 
   const paletteItems = useMemo<PaletteItem[]>(() => {
     const go = view.stages.map(status => paletteItem('stage', {
@@ -135,7 +137,7 @@ export default function StageShell({ theme }: { theme: Theme }) {
     }))
     const actions = [
       paletteItem('action', { id: 'new', label: text('新建作品', 'New book', '作品を新規作成'), run: newBook }),
-      paletteItem('action', { id: 'open', label: text('打开作品', 'Open a book', '作品を開く'), run: openProjectFolder }),
+      ...(web ? [] : [paletteItem('action', { id: 'open', label: text('打开作品', 'Open a book', '作品を開く'), run: openProjectFolder })]),
       paletteItem('action', { id: 'import', label: text('小说拆解与仿写', 'Novel breakdown & imitation', '小説の分析と模倣'), run: importNovel }),
       ...(hasProject ? [
         paletteItem('action', { id: 'library', label: text('回到书房', 'Back to library', '本棚に戻る'), run: backToLibrary }),
@@ -147,7 +149,7 @@ export default function StageShell({ theme }: { theme: Theme }) {
       paletteItem('action', { id: 'settings', label: text('设置', 'Settings', '設定'), run: () => navigate({ kind: 'settings', section: 'llm' }) }),
     ]
     return [...go, ...chapters, ...references, ...actions, ...(library ? books : [])]
-  }, [view.stages, view.chapters, hasProject, library, text, toggleFocus, recentProjects])
+  }, [view.stages, view.chapters, hasProject, library, text, toggleFocus, recentProjects, web])
 
   const settingsName = SETTINGS_PAGES.find(page => page.id === settingsSection)?.name
   const crumbs = settingsOpen && settingsName ? [text('设置', 'Settings', '設定'), text(...settingsName)] : crumbsFor(view, library, activeName, text)

@@ -23,8 +23,10 @@ import { barsFromOverview, barsFromStages, nextStep } from './shelf-progress'
 import { useShelfOverview, type ShelfBook as Book } from './use-shelf-overview'
 import { pluralEn } from '../../../shared/plural-en'
 import { useDraftUnits } from '../../../hooks/useDraftUnits'
+import { isWebDeployment } from '../../../shared/web-deployment'
 
 async function openProjectFolder(): Promise<void> {
+  if (isWebDeployment()) return
   const folder = await ipc.invoke('dialog:select-folder', 'project-open')
   if (folder) await useProjectStore.getState().openProject(folder)
 }
@@ -36,6 +38,7 @@ function heading(now: Date, text: LocalizedText): string {
 
 function StartActions() {
   const text = useLocaleStore(s => s.text)
+  const web = isWebDeployment()
   const legacyImportBusy = useProjectStore(s => s.legacyImportBusy)
   return (
     <div className="stage-starts">
@@ -43,10 +46,12 @@ function StartActions() {
         <span className="stage-start-icon"><Plus size={16} aria-hidden="true" /></span>
         <span className="stage-start-text"><b>{text('新建作品', 'New book', '作品を新規作成')}</b><span>{text('从设定开始', 'Start from setup', '作品設定から始める')}</span></span>
       </button>
-      <button type="button" className="stage-start" aria-label={text('打开作品', 'Open a book', '作品を開く')} onClick={() => void openProjectFolder()}>
-        <span className="stage-start-icon"><FolderOpen size={16} aria-hidden="true" /></span>
-        <span className="stage-start-text"><b>{text('打开作品', 'Open a book', '作品を開く')}</b><span>{text('选择已有的作品文件夹', 'Choose an existing book folder', '既存の作品フォルダーを選択')}</span></span>
-      </button>
+      {!web && (
+        <button type="button" className="stage-start" aria-label={text('打开作品', 'Open a book', '作品を開く')} onClick={() => void openProjectFolder()}>
+          <span className="stage-start-icon"><FolderOpen size={16} aria-hidden="true" /></span>
+          <span className="stage-start-text"><b>{text('打开作品', 'Open a book', '作品を開く')}</b><span>{text('选择已有的作品文件夹', 'Choose an existing book folder', '既存の作品フォルダーを選択')}</span></span>
+        </button>
+      )}
       <Menu
         label={text('导入', 'Import', '取り込み')}
         trigger={{
@@ -60,7 +65,7 @@ function StartActions() {
         }}
         groups={[{ id: 'import', items: [
           { id: 'novel', label: text('小说拆解与仿写…', 'Novel breakdown & imitation…', '小説の分析と模倣…'), onSelect: () => useLayoutStore.getState().openImportNovel() },
-          { id: 'legacy', label: text('导入旧项目副本…', 'Import an old project copy…', '旧プロジェクトのコピーを取り込む…'), disabled: legacyImportBusy, onSelect: () => void useProjectStore.getState().importLegacyProject() },
+          ...(web ? [] : [{ id: 'legacy', label: text('导入旧项目副本…', 'Import an old project copy…', '旧プロジェクトのコピーを取り込む…'), disabled: legacyImportBusy, onSelect: () => void useProjectStore.getState().importLegacyProject() }]),
         ] }]}
       />
     </div>
@@ -75,17 +80,20 @@ function LegacyImportNotice() {
 
 function EmptyLibrary({ modelMissing }: { modelMissing: boolean }) {
   const text = useLocaleStore(s => s.text)
+  const web = isWebDeployment()
   const legacyImportBusy = useProjectStore(s => s.legacyImportBusy)
   return (
     <div className="stage-library-empty">
       <p className="stage-eyebrow">{text('书房', 'Library', '本棚')}</p>
       <h1 className="stage-library-title">{text('书架还是空的', 'Your shelf is empty', '本棚はまだ空です')}</h1>
-      <p className="stage-library-lede">{text('新建一部作品，从设定开始写。已经有作品文件夹的话，直接打开。', 'Start a new book from its setup, or open a book folder you already have.', '作品を新規作成し、作品設定から書き始めましょう。すでに作品フォルダーがあれば、そのまま開けます。')}</p>
+      <p className="stage-library-lede">{web
+        ? text('新建一部作品，从设定开始写。作品会保存在你的专属空间里。', 'Start a new book from its setup. Everything is kept in your own workspace.', '作品を新規作成し、作品設定から書き始めましょう。作品は自分の専用スペースに保存されます。')
+        : text('新建一部作品，从设定开始写。已经有作品文件夹的话，直接打开。', 'Start a new book from its setup, or open a book folder you already have.', '作品を新規作成し、作品設定から書き始めましょう。すでに作品フォルダーがあれば、そのまま開けます。')}</p>
       <Button variant="primary" size="lg" onClick={() => useLayoutStore.getState().openNewProject()}>{text('新建作品', 'New book', '作品を新規作成')}</Button>
       <div className="stage-library-alt">
-        <Button variant="text" size="sm" onClick={() => void openProjectFolder()}>{text('打开作品', 'Open a book', '作品を開く')}</Button>
+        {!web && <Button variant="text" size="sm" onClick={() => void openProjectFolder()}>{text('打开作品', 'Open a book', '作品を開く')}</Button>}
         <Button variant="text" size="sm" onClick={() => useLayoutStore.getState().openImportNovel()}>{text('小说拆解与仿写', 'Novel breakdown & imitation', '小説の分析と模倣')}</Button>
-        <Button variant="text" size="sm" disabled={legacyImportBusy} onClick={() => void useProjectStore.getState().importLegacyProject()}>{text('导入旧项目副本', 'Import an old project copy', '旧プロジェクトのコピーを取り込む')}</Button>
+        {!web && <Button variant="text" size="sm" disabled={legacyImportBusy} onClick={() => void useProjectStore.getState().importLegacyProject()}>{text('导入旧项目副本', 'Import an old project copy', '旧プロジェクトのコピーを取り込む')}</Button>}
       </div>
       <div className="stage-library-empty-notes">
         <LegacyImportNotice />
@@ -98,6 +106,7 @@ function EmptyLibrary({ modelMissing }: { modelMissing: boolean }) {
 
 export default function StageLibrary() {
   const text = useLocaleStore(s => s.text)
+  const web = isWebDeployment()
   const draftUnits = useDraftUnits()
   const currentProject = useProjectStore(s => s.currentProject)
   const shelf = useShelfOverview()
@@ -125,7 +134,7 @@ export default function StageLibrary() {
       book.current
         ? { id: 'continue', label: text('回到作品', 'Back to the book', '作品に戻る'), onSelect: () => navigate({ kind: 'stage' }) }
         : { id: 'open', label: text('打开作品', 'Open book', '作品を開く'), onSelect: book.onOpen },
-      { id: 'remove', label: text('从最近项目移除…', 'Remove from recent…', '最近のプロジェクトから削除…'), onSelect: () => setRemoving(book) },
+      ...(web ? [] : [{ id: 'remove', label: text('从最近项目移除…', 'Remove from recent…', '最近のプロジェクトから削除…'), onSelect: () => setRemoving(book) }]),
     ] },
     { id: 'danger', tone: 'danger', items: [book.current && currentProject
       ? { id: 'delete', label: text('删除作品…', 'Delete book…', '作品を削除…'), onSelect: () => setDeleting({ name: currentProject.name, path: currentProject.path }) }
@@ -243,7 +252,9 @@ export default function StageLibrary() {
         onOpenChange={open => { if (!open) setDeleting(null) }}
         title={text(`删除《${deleting?.name ?? ''}》？`, `Delete “${deleting?.name ?? ''}”?`, `『${deleting?.name ?? ''}』を削除しますか？`)}
         consequence={text('作品文件夹会连同全部章节、设定、知识库和版本历史一起删除。', 'The book folder is deleted along with every chapter, setting, knowledge entry and version.', '作品フォルダーと、その中のすべての章、作品設定、ナレッジベース、バージョン履歴を削除します。')}
-        recoverability={text('删除后无法恢复。只想让它从书架上消失，请用「从最近项目移除」，文件会留在原处。', 'This cannot be undone. To only hide it from the shelf, use “Remove from recent”; the files stay.', '削除すると復元できません。本棚から外すだけなら「最近のプロジェクトから削除…」を選ぶとファイルが残ります。')}
+        recoverability={web
+          ? text('删除后无法恢复。', 'This cannot be undone.', '削除すると復元できません。')
+          : text('删除后无法恢复。只想让它从书架上消失，请用「从最近项目移除」，文件会留在原处。', 'This cannot be undone. To only hide it from the shelf, use “Remove from recent”; the files stay.', '削除すると復元できません。本棚から外すだけなら「最近のプロジェクトから削除…」を選ぶとファイルが残ります。')}
         typeToConfirm={{ expected: deleting?.name ?? '', label: text('输入作品名确认', 'Type the book title to confirm', '作品名を入力して確認') }}
         cancelLabel={text('取消', 'Cancel', 'キャンセル')}
         confirmLabel={text('删除作品', 'Delete book', '作品を削除')}

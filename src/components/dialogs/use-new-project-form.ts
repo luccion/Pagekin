@@ -3,10 +3,12 @@ import type { ProjectDirectoryGrant } from '../../shared/ipc-channels'
 import { useProjectStore } from '../../stores/project-store'
 import { ipc } from '../../services/ipc-client'
 import { useLocaleStore } from '../../stores/locale-store'
+import { isWebDeployment } from '../../shared/web-deployment'
 
 export function useNewProjectForm(open: boolean, onClose: () => void) {
   const createProject = useProjectStore((s) => s.createProject)
   const locale = useLocaleStore(s => s.locale)
+  const web = isWebDeployment()
   const [name, setName] = useState('')
   const [path, setPath] = useState<ProjectDirectoryGrant | null>(null)
   const [creating, setCreating] = useState(false)
@@ -26,11 +28,11 @@ export function useNewProjectForm(open: boolean, onClose: () => void) {
   }
 
   const create = async () => {
-    if (!name.trim() || !path) return
+    if (!name.trim() || (!web && !path)) return
     setCreating(true)
     const success = await createProject({
       name: name.trim(),
-      parentGrantId: path.grantId,
+      parentGrantId: web ? '' : path!.grantId,
       genre: '',
       targetAudience: '',
       writingLanguage: locale,
@@ -40,5 +42,5 @@ export function useNewProjectForm(open: boolean, onClose: () => void) {
     if (success) onClose()
   }
 
-  return { name, setName, path, selectFolder, creating, canCreate: !creating && Boolean(name.trim()) && path !== null, create }
+  return { name, setName, path, selectFolder, creating, canCreate: !creating && Boolean(name.trim()) && (web || path !== null), create }
 }

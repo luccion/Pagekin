@@ -50,6 +50,18 @@ import { FinalizationRepository } from '../repositories/finalization-repository'
 import type { FinalizationRepairOnOpen } from '../../src/shared/finalization-repair'
 import { FINALIZE_POST_PROCESS_STEP_NAMES } from '../../src/shared/finalization-step-error'
 
+// 网页版：作品一律存在默认目录（PAGEKIN_LIBRARY_ROOT），不向用户暴露或记住任何保存路径。
+function webLibraryRoot(): string | null {
+  if (process.env.PAGEKIN_WEB_MODE !== '1') return null
+  const root = process.env.PAGEKIN_LIBRARY_ROOT?.trim()
+  return root ? path.resolve(root) : null
+}
+
+function isInsideLibraryRoot(root: string, target: string): boolean {
+  const relative = path.relative(root, path.resolve(target))
+  return relative === '' || (!relative.startsWith('..') && !path.isAbsolute(relative))
+}
+
 function repairDuplicateFinalizationsOnOpen(): FinalizationRepairOnOpen {
   try {
     return { status: 'checked', ...FinalizationRepository.repairDuplicateFinalizations({
@@ -394,6 +406,7 @@ export function registerProjectController(options: ProjectControllerOptions = {}
     return { grantId: grant.grantId, displayName: path.basename(directoryPath) }
   }
   handle('dialog:select-legacy-project', async (event) => {
+    if (webLibraryRoot()) return null
     const result = await showOpenDialogInLastDirectory('legacy-project', {
       title: text('选择旧版小说项目文件夹', 'Choose the legacy novel project folder', '旧版の小説プロジェクトのフォルダーを選択'),
       properties: ['openDirectory'],
@@ -407,7 +420,7 @@ export function registerProjectController(options: ProjectControllerOptions = {}
     sourceGrantId: string,
     targetGrantId: string,
   ) => {
-    if (typeof sourceGrantId !== 'string' || typeof targetGrantId !== 'string') {
+    if (typeof sourceGrantId !== 'string' || typeof targetGrantId !== 'string' || webLibraryRoot()) {
       return { state: 'blocked' as const, code: 'LEGACY_IMPORT_PATH_INVALID' }
     }
     const confirmation = await dialog.showMessageBox({
@@ -517,7 +530,7 @@ export function registerProjectController(options: ProjectControllerOptions = {}
 
       try {
         const projectName = sanitizeProjectName(config.name)
-        const parentPath = externalFileGrants.resolveDirectoryPath({
+        const parentPath = webLibraryRoot() ?? externalFileGrants.resolveDirectoryPath({
           grantId: config.parentGrantId, webContentsId: event.sender.id, operation: 'project-create',
         })
         const createdProject = projectAccess.createProject(parentPath, projectName)
@@ -638,6 +651,8 @@ export function registerProjectController(options: ProjectControllerOptions = {}
             grantId: target?.grantId, webContentsId: event.sender.id, operation: 'project-open',
           })
         if (!projectPath) throw new Error('PROJECT_OPEN_GRANT_REQUIRED')
+        const libraryRoot = webLibraryRoot()
+        if (libraryRoot && !isInsideLibraryRoot(libraryRoot, projectPath)) throw new Error('PROJECT_OPEN_OUTSIDE_LIBRARY_ROOT')
         const probedProject = projectAccess.probeExistingProject(projectPath)
         if (probedProject.kind === 'legacy' || probedProject.storageFormat === 'legacy') {
           if (recent?.projectId && (probedProject.kind !== 'manifest' || recent.projectId !== probedProject.projectId)) {
@@ -1066,6 +1081,10 @@ export function registerProjectController(options: ProjectControllerOptions = {}
 
   handle('dialog:select-folder', async (event, purpose: 'project-create' | 'project-open') => {
     if (purpose !== 'project-create' && purpose !== 'project-open') throw new Error('PROJECT_DIRECTORY_GRANT_PURPOSE_INVALID')
+    const libraryRoot = webLibraryRoot()
+    if (libraryRoot) {
+      return purpose === 'project-create' ? issueDirectoryGrant(event, libraryRoot, purpose) : null
+    }
     const result = await showOpenDialogInLastDirectory(purpose, {
       properties: ['openDirectory', 'createDirectory'],
       title: purpose === 'project-create'

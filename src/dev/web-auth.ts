@@ -12,10 +12,6 @@ export interface WebAuthUser {
 
 let currentUser: WebAuthUser | null = null
 
-export function isWebDeployment(): boolean {
-  return typeof __PAGEKIN_WEB__ !== 'undefined' && __PAGEKIN_WEB__
-}
-
 export function webAuthUser(): WebAuthUser | null {
   return currentUser
 }

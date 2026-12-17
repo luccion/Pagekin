@@ -233,6 +233,44 @@ describe('书房', () => {
     expect(reason?.textContent).toBe('先选保存位置，作品会建在那个文件夹里。')
   })
 
+  it('网页版新建作品不问保存位置，直接建在默认目录', async () => {
+    const createProject = vi.fn(async () => true)
+    useProjectStore.setState({ createProject: createProject as never })
+    useLayoutStore.setState({ newProjectOpen: true })
+    ;(globalThis as Record<string, unknown>).__PAGEKIN_WEB__ = true
+    try {
+      host = document.createElement('div')
+      host.className = 'paper-ink stage-shell'
+      document.body.append(host)
+      root = createRoot(host)
+      await act(async () => root!.render(<NewWorkDialog />))
+      expect(document.querySelector('[role="dialog"]')?.textContent).not.toContain('保存位置')
+      await type(document.querySelector<HTMLInputElement>('[role="dialog"] input')!, '雨夜列车')
+      const create = button('创建作品')!
+      expect(create.disabled).toBe(false)
+      await click(create)
+      expect(createProject).toHaveBeenCalledWith({
+        name: '雨夜列车', parentGrantId: '', genre: '', targetAudience: '', writingLanguage: 'zh-CN',
+      })
+    } finally {
+      delete (globalThis as Record<string, unknown>).__PAGEKIN_WEB__
+    }
+  })
+
+  it('网页版书房不提供按文件夹打开作品或导入旧项目', async () => {
+    ;(globalThis as Record<string, unknown>).__PAGEKIN_WEB__ = true
+    try {
+      await mount()
+      const labels = [...host!.querySelectorAll<HTMLElement>('.stage-start, .stage-library-alt button')]
+        .map(element => element.getAttribute('aria-label') ?? element.textContent?.trim())
+      expect(labels).not.toContain('打开作品')
+      expect(labels.join(' ')).not.toContain('旧项目')
+      expect(host!.textContent).not.toContain('已经有作品文件夹的话')
+    } finally {
+      delete (globalThis as Record<string, unknown>).__PAGEKIN_WEB__
+    }
+  })
+
   it('从最近项目移除先确认，取消时不移除，确认后只移除书架记录', async () => {
     useProjectStore.setState({ recentProjects: [LIGHTHOUSE, ISLAND] })
     await mount()

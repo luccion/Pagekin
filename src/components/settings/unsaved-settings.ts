@@ -5,6 +5,7 @@ import { useLayoutStore, type SettingsSection } from '../../stores/layout-store'
 import { useLocaleStore } from '../../stores/locale-store'
 import { useProjectStore } from '../../stores/project-store'
 import { toast } from '../ui/Toast'
+import { isWebDeployment } from '../../shared/web-deployment'
 
 const unsaved = new Set<symbol>()
 export function useUnsavedSettings(dirty: boolean): void {
@@ -50,6 +51,7 @@ export function leaveSettingsThen(action: () => void, stay?: () => void): void {
 }
 
 export function openProjectFolder(): void {
+  if (isWebDeployment()) return
   leaveSettings(() => void ipc.invoke('dialog:select-folder', 'project-open').then(folder => {
     if (!folder) return
     useLayoutStore.getState().closeSettings()

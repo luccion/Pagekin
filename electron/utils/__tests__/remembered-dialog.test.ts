@@ -110,6 +110,20 @@ describe('file dialogs reopen in the directory used last time', () => {
     expect(fs.existsSync(configPath)).toBe(false)
   })
 
+  it('web 版不记住、也不读取上一次的目录', async () => {
+    const projects = directory('projects')
+    mocks.showOpenDialog.mockResolvedValue({ canceled: false, filePaths: [projects] })
+    process.env.PAGEKIN_WEB_MODE = '1'
+    try {
+      await picker.showOpenDialogInLastDirectory('project-create', { properties: ['openDirectory'] })
+      await picker.showOpenDialogInLastDirectory('project-create', { properties: ['openDirectory'] })
+      expect(lastOptions(mocks.showOpenDialog)).not.toHaveProperty('defaultPath')
+      expect(fs.existsSync(configPath)).toBe(false)
+    } finally {
+      delete process.env.PAGEKIN_WEB_MODE
+    }
+  })
+
   it('still returns the selection and leaves a damaged config untouched', async () => {
     fs.writeFileSync(configPath, '{BROKEN')
     const chosen = directory('chosen')

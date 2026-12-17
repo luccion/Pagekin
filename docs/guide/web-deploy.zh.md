@@ -92,6 +92,17 @@ pagekin-gateway  (PM2: pagekin-gateway, 127.0.0.1:5183)
 
 登录页是 `web-auth.ts` 里用原生 DOM 渲染的轻量表单，不依赖 React，避免在登录前启动整个应用；登录成功后移除遮罩，再安装网页桥并渲染正常界面。
 
+### 作品一律存在默认目录
+
+网页版不向用户提供保存位置的选择，也不在任何地方留存用户选过的路径：
+
+- `web-host/server.ts` 会设置 `PAGEKIN_WEB_MODE=1`，并把默认作品目录（`PAGEKIN_LIBRARY_ROOT`，即 `<dataDir>/books`）交给主进程。
+- `project:create` 在网页版直接建在这个目录里，忽略渲染层传来的 `parentGrantId`；`dialog:select-folder` 的 `project-create` 只返回默认目录的授权，`project-open` 返回 `null`。
+- `project:open` 在网页版拒绝默认目录之外的路径（`PROJECT_OPEN_OUTSIDE_LIBRARY_ROOT`）。
+- `remembered-dialog.ts` 在网页版既不读取也不写入 `config.json` 的 `dialogDirectories`，所有系统/网页文件选择框都不再记住上次目录。
+- 渲染层（`src/shared/web-deployment.ts` 的 `isWebDeployment()`）在网页版隐藏「保存位置」字段、「打开作品」「打开其他作品…」「导入旧项目副本」和书架上的「从最近项目移除」，新建作品对话框与小说拆解对话框只填名称即可创建。
+
+
 ## 自动部署脚本
 
 脚本：[scripts/deploy-whiteverse.ps1](../../scripts/deploy-whiteverse.ps1)。在仓库根目录执行：

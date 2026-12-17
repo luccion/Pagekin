@@ -5,6 +5,7 @@ import type { DialogDirectoryKind, GlobalConfig } from '../../src/shared/ipc-cha
 import { GLOBAL_CONFIG_PATH, tryReadJsonFile, updateGlobalConfig } from './config-utils'
 
 function lastDirectory(kind: DialogDirectoryKind): string | undefined {
+  if (process.env.PAGEKIN_WEB_MODE === '1') return undefined
   try {
     const config = tryReadJsonFile<GlobalConfig>(GLOBAL_CONFIG_PATH)
     const directory = config.status === 'ok' ? config.value?.dialogDirectories?.[kind] : undefined
@@ -17,6 +18,7 @@ function lastDirectory(kind: DialogDirectoryKind): string | undefined {
 }
 
 function tryRememberDirectory(kind: DialogDirectoryKind, directory: string): void {
+  if (process.env.PAGEKIN_WEB_MODE === '1') return
   try {
     updateGlobalConfig(config => ({
       ...config,

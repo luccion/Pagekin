@@ -1,4 +1,5 @@
 import type { ProjectDirectoryGrant } from '../../shared/ipc-channels'
+import { isWebDeployment } from '../../shared/web-deployment'
 import { useState, useCallback, useEffect } from 'react'
 import { Check, FileUp, FolderOpen, BookOpen, FileText, Zap, Clock, AlertTriangle, RotateCcw } from 'lucide-react'
 import { useProjectStore } from '../../stores/project-store'
@@ -59,6 +60,7 @@ export default function ImportNovelDialog({ open, onClose }: ImportNovelDialogPr
   const activeWorkflows = useWorkflowStore((s) => s.activeRuns)
   const text = useLocaleStore(s => s.text)
   const locale = useLocaleStore(s => s.locale)
+  const web = isWebDeployment()
   const [inspectedLanguage, setInspectedLanguage] = useState<WritingLanguage>()
   const draftUnits = useDraftUnits(inspectedLanguage)
 
@@ -202,10 +204,12 @@ export default function ImportNovelDialog({ open, onClose }: ImportNovelDialogPr
       let project = useProjectStore.getState().currentProject
       let projectSession = captureProjectSession(project)
       if (targetMode === 'new' && !explicitRun) {
-        if (!name.trim() || !savePath) throw authorError(currentInterfaceLocale(), { note: note('请先填写新项目名称和保存位置，再选择小说文件。', 'Enter the new project name and save location before choosing novel files.', '先に新しい作品の名前と保存場所を入力してから、小説ファイルを選んでください。') })
+        if (!name.trim() || (!web && !savePath)) throw authorError(currentInterfaceLocale(), { note: web
+          ? note('请先填写新项目名称，再选择小说文件。', 'Enter the new project name before choosing novel files.', '先に新しい作品の名前を入力してから、小説ファイルを選んでください。')
+          : note('请先填写新项目名称和保存位置，再选择小说文件。', 'Enter the new project name and save location before choosing novel files.', '先に新しい作品の名前と保存場所を入力してから、小説ファイルを選んでください。') })
         const success = await createProject({
           name: name.trim(),
-          parentGrantId: savePath.grantId,
+          parentGrantId: web ? '' : savePath!.grantId,
           genre: '',
           targetAudience: '',
           writingLanguage: locale,
@@ -271,7 +275,7 @@ export default function ImportNovelDialog({ open, onClose }: ImportNovelDialogPr
     } finally {
       setSplitting(false)
     }
-  }, [createProject, locale, name, purpose, savePath, targetMode])
+  }, [createProject, locale, name, purpose, savePath, targetMode, web])
 
   const handleSelectFolder = useCallback(async () => {
     const selected = await ipc.invoke('dialog:select-folder', 'project-create')
@@ -905,21 +909,23 @@ export default function ImportNovelDialog({ open, onClose }: ImportNovelDialogPr
                 />
               </div>
 
-              <div>
-                <Label>{text('保存位置', 'Save location', '保存先')}</Label>
-                <div className="flex gap-2">
-                  <Input
-                    value={savePath?.displayName ?? ''}
-                    readOnly
-                    placeholder={text('选择项目保存目录', 'Choose a project folder', 'プロジェクトの保存先フォルダーを選択')}
-                    className="flex-1"
-                  />
-                  <Button variant="secondary" size="sm" onClick={handleSelectFolder}>
-                    <FolderOpen size={14} />
-                    {text('选择', 'Choose', '選択')}
-                  </Button>
+              {!web && (
+                <div>
+                  <Label>{text('保存位置', 'Save location', '保存先')}</Label>
+                  <div className="flex gap-2">
+                    <Input
+                      value={savePath?.displayName ?? ''}
+                      readOnly
+                      placeholder={text('选择项目保存目录', 'Choose a project folder', 'プロジェクトの保存先フォルダーを選択')}
+                      className="flex-1"
+                    />
+                    <Button variant="secondary" size="sm" onClick={handleSelectFolder}>
+                      <FolderOpen size={14} />
+                      {text('选择', 'Choose', '選択')}
+                    </Button>
+                  </div>
                 </div>
-              </div>
+              )}
             </>
           )}
 
