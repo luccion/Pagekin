@@ -312,3 +312,83 @@ describe('流程脊', () => {
     expect(spy.mock.calls).toEqual([['stage', 'blueprint'], ['chapter', 4], ['resource', 'knowledge'], ['settings']])
   })
 })
+
+describe('窄屏底部导航', () => {
+  async function mountNarrow(width: number, location: Parameters<typeof StageSpine>[0]['location'], spy = vi.fn()) {
+    host = document.createElement('div')
+    host.className = 'paper-ink stage-shell'
+    host.style.cssText = `height: 860px; width: ${width}px; display: flex;`
+    document.body.append(host)
+    root = createRoot(host)
+    await act(async () => root!.render(
+      <div className="stage-frame">
+        <StageSpine
+          stages={deriveStages(WRITING)}
+          chapters={deriveChapters(WRITING)}
+          location={location}
+          onStage={stage => spy('stage', stage)}
+          onChapter={chapter => spy('chapter', chapter)}
+          onResource={page => spy('resource', page)}
+          onSettings={() => spy('settings')}
+        />
+      </div>,
+    ))
+    return { container: host, spy }
+  }
+
+  it('宽屏时底部导航隐藏，侧栏照常显示', async () => {
+    const { container } = await mountNarrow(1280, null)
+    expect(getComputedStyle(container.querySelector<HTMLElement>('.stage-spine')!).display).toBe('flex')
+    expect(getComputedStyle(container.querySelector<HTMLElement>('.stage-dock')!).display).toBe('none')
+  })
+
+  it('窄屏时侧栏隐藏，阶段、章节、作品资料与设置改成底部标签，点按仍到对应去处', async () => {
+    const { container, spy } = await mountNarrow(720, { kind: 'stage', stage: 'manuscript', chapter: 3 })
+    const spine = container.querySelector<HTMLElement>('.stage-spine')!
+    const dock = container.querySelector<HTMLElement>('.stage-dock')!
+    expect(getComputedStyle(spine).display).toBe('none')
+    expect(getComputedStyle(dock).display).toBe('flex')
+    const tabs = [...dock.querySelectorAll<HTMLButtonElement>('.stage-dock-tab')]
+    expect(tabs.map(tab => tab.querySelector('.stage-dock-label')?.textContent))
+      .toEqual(['设定', '架构', '蓝图', '正文', '剧情与伏笔', '知识库', '版本历史', '设置'])
+    const stages = [...dock.querySelectorAll<HTMLButtonElement>('[data-dock-stage]')]
+    expect(stages.map(row => row.getAttribute('aria-current'))).toEqual([null, null, null, 'page'])
+    const chapters = [...dock.querySelectorAll<HTMLButtonElement>('.stage-dock-chapter')]
+    expect(chapters).toHaveLength(12)
+    expect(chapters[2].getAttribute('aria-current')).toBe('page')
+    expect(dock.querySelectorAll('.stage-mark--done')).toHaveLength(3)
+
+    await act(async () => stages[0].click())
+    await act(async () => chapters[3].click())
+    await act(async () => dock.querySelector<HTMLButtonElement>('[data-dock-resource="knowledge"]')!.click())
+    await act(async () => tabs.find(tab => tab.textContent === '设置')!.click())
+    expect(spy.mock.calls).toEqual([['stage', 'setup'], ['chapter', 4], ['resource', 'knowledge'], ['settings']])
+  })
+
+  it('窄屏不在正文阶段时不显示章节条', async () => {
+    const { container } = await mountNarrow(720, { kind: 'stage', stage: 'blueprint' })
+    expect(container.querySelector('.stage-dock-chapters')).toBeNull()
+    expect([...container.querySelectorAll<HTMLButtonElement>('[data-dock-stage]')].map(row => row.getAttribute('aria-current')))
+      .toEqual([null, null, 'page', null])
+  })
+
+  it('窄屏时主面板占满上方，底部导航贴在窗口底边', async () => {
+    host = document.createElement('div')
+    host.className = 'paper-ink stage-shell'
+    host.style.cssText = 'height: 860px; width: 720px; display: flex;'
+    document.body.append(host)
+    root = createRoot(host)
+    await act(async () => root!.render(
+      <div className="stage-frame">
+        <StageSpine stages={deriveStages(WRITING)} chapters={deriveChapters(WRITING)} location={null}
+          onStage={() => undefined} onChapter={() => undefined} onResource={() => undefined} onSettings={() => undefined} />
+        <main className="stage-panel" />
+      </div>,
+    ))
+    const panel = host.querySelector<HTMLElement>('.stage-panel')!.getBoundingClientRect()
+    const dock = host.querySelector<HTMLElement>('.stage-dock')!.getBoundingClientRect()
+    expect(dock.bottom).toBeCloseTo(host.getBoundingClientRect().bottom, 0)
+    expect(panel.bottom).toBeLessThanOrEqual(dock.top + 1)
+    expect(panel.width).toBeGreaterThan(690)
+  })
+})

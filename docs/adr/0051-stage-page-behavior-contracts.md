@@ -70,6 +70,7 @@
 - 用户决定 B（#394 §6）：已有蓝图时架构没写完不拉回架构，落点跳到下一个未完成的阶段。
 - `written`：已有正文就落在写作位置：没有蓝图（大纲没写完或已写完）也不落到空的蓝图页。
 - 用户决定（#407 第 2 轮）：几章都在写时落在最后一章在写的。
+- 窄屏（`stage-shell` 宽 < 1024px）：侧栏 `nav.stage-spine` 收起，同一批阶段、章节、作品资料与设置换成底部导航 `nav.stage-dock`；宽屏只显示侧栏。
 
 ### `src/components/stage/architecture/ArchitectureGenerateDialog.tsx`
 

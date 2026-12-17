@@ -11,6 +11,21 @@
   overflow: hidden;
 }
 
+@container stage-shell (width < 1024px) {
+  .stage-frame {
+    flex-direction: column;
+  }
+
+  .stage-panel {
+    margin: 0 8px 8px;
+  }
+
+  .stage-shell[data-library] .stage-panel,
+  .stage-shell[data-focus] .stage-panel {
+    margin-left: 8px;
+  }
+}
+
 .stage-shell[data-library] .stage-panel,
 .stage-shell[data-focus] .stage-panel {
   margin-left: 10px;

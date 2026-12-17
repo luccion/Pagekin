@@ -59,6 +59,112 @@ interface StageSpineProps {
   onTrash?: () => void
 }
 
+function DockChapterStatus({ row, text }: { row: ChapterRow; text: Text }) {
+  if (row.running) return <span className="stage-dock-chapter-state" data-tone="accent">{text(...CHAPTER_RUNNING_TEXT)}</span>
+  if (row.phase === 'final') return <span className="stage-dock-chapter-dot" role="img" aria-label={text(...CHAPTER_PHASE_TEXT.final)} />
+  if (row.phase === 'todo') return null
+  return <span className="stage-dock-chapter-state">{text(...CHAPTER_PHASE_TEXT[row.phase])}</span>
+}
+
+function DockNav({ stages, chapters, location: activeLocation, settingsOpen, onStage, onChapter, onResource, onSettings, trashCount = 0, onTrash }: StageSpineProps) {
+  const location = settingsOpen ? null : activeLocation
+  const text = useLocaleStore(s => s.text)
+  const currentStage = location?.kind === 'stage' ? location.stage : null
+  const currentChapter = location?.kind === 'stage' ? location.chapter : undefined
+  const chapterListShown = currentStage === 'manuscript' && chapters.length > 0
+  const currentChapterRow = useRef<HTMLButtonElement>(null)
+  const chapterList = useRef<HTMLOListElement>(null)
+
+  useEffect(() => {
+    const list = chapterList.current
+    if (!list) return
+    const keepCurrentInView = () => {
+      const row = currentChapterRow.current
+      if (!row) return
+      const view = list.getBoundingClientRect()
+      const box = row.getBoundingClientRect()
+      if (box.left < view.left || box.right > view.right) row.scrollIntoView({ block: 'nearest', inline: 'center' })
+    }
+    keepCurrentInView()
+    const observer = new ResizeObserver(keepCurrentInView)
+    observer.observe(list)
+    return () => observer.disconnect()
+  }, [currentChapter, chapterListShown])
+
+  return (
+    <nav className="stage-dock" aria-label={text('创作流程', 'Writing flow', '執筆工程')}>
+      {chapterListShown && (
+        <ol ref={chapterList} className="stage-dock-chapters" aria-label={text('章节', 'Chapters', '章')}>
+          {chapters.map(chapter => {
+            const current = chapter.number === currentChapter
+            return (
+              <li key={chapter.number}>
+                <button
+                  ref={current ? currentChapterRow : undefined}
+                  type="button"
+                  className="stage-dock-chapter"
+                  data-phase={chapter.phase}
+                  aria-current={current ? 'page' : undefined}
+                  onClick={() => onChapter(chapter.number)}
+                >
+                  <span className="stage-dock-chapter-no">{chapter.number}</span>
+                  <span className="stage-dock-chapter-title">{chapter.title || chapterLabel(chapter.number, text)}</span>
+                  <DockChapterStatus row={chapter} text={text} />
+                </button>
+              </li>
+            )
+          })}
+        </ol>
+      )}
+      <div className="stage-dock-tabs">
+        {stages.map(status => (
+          <button
+            key={status.stage}
+            type="button"
+            className="stage-dock-tab"
+            data-dock-stage={status.stage}
+            data-dock-state={status.progress.state}
+            aria-current={currentStage === status.stage ? 'page' : undefined}
+            onClick={() => onStage(status.stage)}
+          >
+            <span className="stage-dock-icon" aria-hidden="true"><StageMark progress={status.progress} /></span>
+            <span className="stage-dock-label">{text(...STAGE_NAMES[status.stage])}</span>
+          </button>
+        ))}
+        {(Object.keys(RESOURCE_NAMES) as ResourcePage[]).map(page => {
+          const Icon = RESOURCE_ICONS[page]
+          return (
+            <button
+              key={page}
+              type="button"
+              className="stage-dock-tab"
+              data-dock-resource={page}
+              aria-current={location?.kind === 'resource' && location.page === page ? 'page' : undefined}
+              onClick={() => onResource(page)}
+            >
+              <span className="stage-dock-icon" aria-hidden="true"><Icon size={16} strokeWidth={1.75} /></span>
+              <span className="stage-dock-label">{text(...RESOURCE_NAMES[page])}</span>
+            </button>
+          )
+        })}
+        {trashCount > 0 && onTrash && (
+          <button type="button" className="stage-dock-tab" aria-haspopup="dialog" onClick={onTrash}>
+            <span className="stage-dock-icon" aria-hidden="true"><Trash2 size={16} strokeWidth={1.75} /></span>
+            <span className="stage-dock-label">
+              {text('回收站', 'Trash', 'ゴミ箱')}
+              <span className="stage-dock-badge">{trashCount}</span>
+            </span>
+          </button>
+        )}
+        <button type="button" className="stage-dock-tab" aria-current={settingsOpen ? 'page' : undefined} onClick={onSettings}>
+          <span className="stage-dock-icon" aria-hidden="true"><Settings size={16} strokeWidth={1.75} /></span>
+          <span className="stage-dock-label">{text('设置', 'Settings', '設定')}</span>
+        </button>
+      </div>
+    </nav>
+  )
+}
+
 export default function StageSpine({ stages, chapters, location: activeLocation, settingsOpen, onStage, onChapter, onResource, onSettings, trashCount = 0, onTrash }: StageSpineProps) {
   const location = settingsOpen ? null : activeLocation
   const text = useLocaleStore(s => s.text)
@@ -95,7 +201,8 @@ export default function StageSpine({ stages, chapters, location: activeLocation,
   )
 
   return (
-    <nav className="stage-spine" aria-label={text('创作流程', 'Writing flow', '執筆工程')}>
+    <>
+      <nav className="stage-spine" aria-label={text('创作流程', 'Writing flow', '執筆工程')}>
       <div className="stage-spine-label" aria-hidden="true">{text('创作流程', 'Writing flow', '執筆工程')}</div>
       <ol className="stage-stages">
         {stages.map(status => row(status.stage, currentStage === status.stage, () => onStage(status.stage), <>
@@ -156,6 +263,19 @@ export default function StageSpine({ stages, chapters, location: activeLocation,
           <span className="stage-row-label">{text('设置', 'Settings', '設定')}</span>
         </button>
       </div>
-    </nav>
+      </nav>
+      <DockNav
+        stages={stages}
+        chapters={chapters}
+        location={activeLocation}
+        settingsOpen={settingsOpen}
+        onStage={onStage}
+        onChapter={onChapter}
+        onResource={onResource}
+        onSettings={onSettings}
+        trashCount={trashCount}
+        onTrash={onTrash}
+      />
+    </>
   )
 }
